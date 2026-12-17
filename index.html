@@ -41,18 +41,21 @@
         </p>
       </div>
 
-      <!-- Controles de fuente -->
+      <!-- Controles por selección (sin escribir a mano) -->
       <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-        <select id="fuenteDatos" class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200">
-          <option value="github">Fuente: Datos reales de GitHub</option>
-          <option value="demo">Fuente: Datos de ejemplo (demo)</option>
+        <select id="repoSelect" class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200">
+          <option value="luastrong-arch/bot-radar-quirurgico" selected>Bot: Radar Quirúrgico (Principal)</option>
+          <option value="luastrong-arch/bot-btc">Bot: BTC (Futuro / Prueba)</option>
+          <option value="luastrong-arch/bot-radar-v2">Bot: Radar V2 (Futuro / Prueba)</option>
+          <option value="DEMO_LOCAL">Modo: Datos de ejemplo (demo)</option>
         </select>
-        <input id="repoInput" type="text" value="luastrong-arch/bot-radar-quirurgico"
-          placeholder="usuario/repo-del-bot"
-          class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200 w-full sm:w-64" />
-        <input id="ramaInput" type="text" value="main"
-          placeholder="rama"
-          class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200 w-full sm:w-20" />
+
+        <select id="ramaSelect" class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200">
+          <option value="main" selected>Rama: main</option>
+          <option value="dev">Rama: dev</option>
+          <option value="pruebas">Rama: pruebas</option>
+        </select>
+
         <button id="btnRecargar"
           class="bg-sky-600 hover:bg-sky-500 text-white text-xs md:text-sm font-semibold px-4 py-2 rounded-lg transition">
           Actualizar
@@ -142,10 +145,13 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="glass rounded-2xl p-4">
-          <h2 class="text-sm font-semibold text-slate-200 mb-3">Diagnóstico del Analista (reporte_analista.json)</h2>
-          <div id="listaRecomendaciones" class="space-y-2 text-xs"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="glass rounded-2xl p-4 lg:col-span-2">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-200">Opciones y Diagnóstico por Segmentos (mínimo 10)</h2>
+            <span id="contadorOpciones" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0 opciones</span>
+          </div>
+          <div id="listaRecomendaciones" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
         </div>
         <div class="glass rounded-2xl p-4">
           <h2 class="text-sm font-semibold text-slate-200 mb-3">Guía Semanal: Qué Agregar, Quitar o Ajustar</h2>
@@ -177,12 +183,12 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="glass rounded-2xl p-4">
-          <h2 class="text-sm font-semibold text-slate-200 mb-3">Handoff del Radar al Quirúrgico (handoff_radar_ia.json)</h2>
-          <pre id="jsonHandoff" class="text-[11px] bg-slate-950/90 border border-slate-800 rounded-xl p-3 overflow-auto max-h-72 text-sky-200"></pre>
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Señales del Radar (COMPRA / VENTA)</h2>
+          <div id="tarjetasSenales" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
         </div>
         <div class="glass rounded-2xl p-4">
-          <h2 class="text-sm font-semibold text-slate-200 mb-3">Posiciones Abiertas / Estado (estado_bot.json)</h2>
-          <pre id="jsonEstado" class="text-[11px] bg-slate-950/90 border border-slate-800 rounded-xl p-3 overflow-auto max-h-72 text-emerald-200"></pre>
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Posiciones Abiertas Actuales</h2>
+          <div id="tarjetasAbiertas" class="space-y-2.5 text-xs"></div>
         </div>
       </div>
     </section>
@@ -205,20 +211,21 @@
         estado: "ACTIVO",
         vix_ref: 16.8,
         abiertas: [
-          { activo: "BTC", carril: "RAPIDO", entrada: 98400, flotante_mxn: 12.5 },
-          { activo: "ETH", carril: "ESTRUCTURAL", entrada: 3420, flotante_mxn: -4.2 }
+          { activo: "BTC", lado: "COMPRA", carril: "RAPIDO", entrada: 98400, flotante_mxn: 12.5 },
+          { activo: "ETH", lado: "COMPRA", carril: "ESTRUCTURAL", entrada: 3420, flotante_mxn: -4.2 }
         ]
       },
       handoff: {
         timestamp: "2026-12-16T19:55:00",
-        candidatos_evaluados: ["BTC", "ETH", "SOL", "NVDA"],
-        seleccionado: { activo: "BTC", carril: "RAPIDO", sesgo: "LARGO", rsi: 54.2, volumen_rel: 1.38 }
+        senales: [
+          { activo: "BTC", lado: "COMPRA", precio: 98650, rsi: 54.2, macd_hist: 0.142 },
+          { activo: "IONQ", lado: "VENTA", precio: 29.97, rsi: 69.47, macd_hist: 0.09776 },
+          { activo: "SMH", lado: "VENTA", precio: 431.76, rsi: 66.67, macd_hist: 2.15921 }
+        ]
       },
       reporte: {
         recomendaciones: [
-          { segmento: "Carril RAPIDO", accion: "MANTENER", detalle: "Mejor promedio neto en la muestra demo." },
-          { segmento: "Hora 15:00-16:00", accion: "REVISAR", detalle: "Mayor ruido y activaciones de STOP_LOSS_AUTO." },
-          { segmento: "Activo ETH (ESTRUCTURAL)", accion: "AJUSTAR", detalle: "Validar si el stop de -35 MXN es muy corto." }
+          { segmento: "Carril RAPIDO", accion: "MANTENER", detalle: "Buen ritmo de cierres positivos en prueba." }
         ]
       }
     };
@@ -256,13 +263,12 @@
     }
 
     async function cargarDatos() {
-      const fuente = document.getElementById("fuenteDatos").value;
-      const repo = document.getElementById("repoInput").value.trim() || "luastrong-arch/bot-radar-quirurgico";
-      const rama = document.getElementById("ramaInput").value.trim() || "main";
+      const repo = document.getElementById("repoSelect").value;
+      const rama = document.getElementById("ramaSelect").value;
       const statusTexto = document.getElementById("statusTexto");
       const badge = document.getElementById("badgeModo");
 
-      if (fuente === "demo") {
+      if (repo === "DEMO_LOCAL") {
         statusTexto.textContent = "Mostrando datos de ejemplo (demo local).";
         badge.textContent = "DEMO / SIMULADO";
         renderTodo(DEMO_DATA);
@@ -271,7 +277,7 @@
       }
 
       const base = `https://raw.githubusercontent.com/${repo}/${rama}/datos_bot`;
-      statusTexto.textContent = `Consultando ${base} ...`;
+      statusTexto.textContent = `Consultando ${repo} (${rama})...`;
 
       const data = { trades: [], estado: {}, handoff: {}, reporte: {} };
       let okCount = 0;
@@ -288,12 +294,12 @@
       try { data.reporte = await fetchOptional(`${base}/reporte_analista.json`, true); okCount++; } catch (_) {}
 
       if (okCount === 0) {
-        statusTexto.textContent = `Sin archivos en ${repo}/${rama}/datos_bot/ todavía. Mostrando respaldo DEMO.`;
+        statusTexto.textContent = `Sin archivos en ${repo} (${rama}) todavía. Mostrando respaldo DEMO.`;
         badge.textContent = "RESPALDO DEMO";
         renderTodo(DEMO_DATA);
       } else {
         if (!data.trades.length) data.trades = DEMO_DATA.trades;
-        statusTexto.textContent = `Conectado a GitHub: ${okCount}/4 fuentes respondieron desde datos_bot/.`;
+        statusTexto.textContent = `Conectado a ${repo} (${rama}): ${okCount}/4 fuentes respondieron.`;
         badge.textContent = (data.estado && data.estado.modo) ? data.estado.modo : "SIMULADO";
         renderTodo(data);
       }
@@ -312,6 +318,105 @@
         charts[id].destroy();
         delete charts[id];
       }
+    }
+
+    function extraerSenales(handoff) {
+      if (!handoff) return [];
+      if (Array.isArray(handoff.senales)) return handoff.senales;
+      if (Array.isArray(handoff.candidatos)) return handoff.candidatos;
+      if (Array.isArray(handoff.items)) return handoff.items;
+      if (Array.isArray(handoff)) return handoff;
+      const out = [];
+      Object.values(handoff).forEach(val => {
+        if (Array.isArray(val)) {
+          val.forEach(item => {
+            if (item && (item.activo || item.symbol || item.ticker || item.lado || item.side)) {
+              out.push(item);
+            }
+          });
+        }
+      });
+      return out;
+    }
+
+    function construirOpcionesAnalisis(data, trades, senales) {
+      const opciones = [];
+      const seen = new Set();
+
+      const addOp = (titulo, subtitulo, etiqueta) => {
+        const key = `${titulo}|${etiqueta}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        opciones.push({ titulo, subtitulo, etiqueta });
+      };
+
+      const recs = Array.isArray(data.reporte)
+        ? data.reporte
+        : ((data.reporte && data.reporte.recomendaciones) || []);
+      recs.forEach(r => {
+        addOp(
+          r.segmento || r.titulo || "Analista",
+          r.detalle || r.mensaje || "Evaluación registrada en reporte_analista.json.",
+          r.accion || "REVISAR"
+        );
+      });
+
+      const porActivo = {};
+      const porHora = {};
+      const porCarril = {};
+      const porMotivo = {};
+
+      trades.forEach(t => {
+        porActivo[t.activo] = (porActivo[t.activo] || 0) + Number(t.pnl || 0);
+        const franja = `Horario ${String(t.hora).padStart(2, "0")}:00`;
+        porHora[franja] = (porHora[franja] || 0) + Number(t.pnl || 0);
+        porCarril[`Carril ${t.carril}`] = (porCarril[`Carril ${t.carril}`] || 0) + Number(t.pnl || 0);
+        porMotivo[`Salida ${t.motivo}`] = (porMotivo[`Salida ${t.motivo}`] || 0) + Number(t.pnl || 0);
+      });
+
+      Object.entries(porActivo).forEach(([act, val]) => {
+        addOp(`Activo: ${act}`, `Acumulado en cierres: ${fmtMXN(val)} MXN.`, val >= 0 ? "MANTENER" : "REVISAR");
+      });
+
+      Object.entries(porHora).forEach(([hr, val]) => {
+        addOp(hr, `Desempeño de cierres en esta hora: ${fmtMXN(val)} MXN.`, val >= 0 ? "ACTIVO" : "CUIDADO");
+      });
+
+      Object.entries(porCarril).forEach(([car, val]) => {
+        addOp(car, `Resultado neto del carril: ${fmtMXN(val)} MXN.`, val >= 0 ? "ESTABLE" : "AJUSTAR");
+      });
+
+      Object.entries(porMotivo).forEach(([mot, val]) => {
+        addOp(mot, `Impacto acumulado por motivo: ${fmtMXN(val)} MXN.`, val >= 0 ? "POSITIVO" : "OBSERVAR");
+      });
+
+      senales.forEach(s => {
+        const act = s.activo || s.symbol || s.ticker || "ACTIVO";
+        const lado = (s.lado || s.side || s.accion || "SEÑAL").toUpperCase();
+        const rsiTxt = s.rsi !== undefined ? `RSI ${Number(s.rsi).toFixed(1)}` : "";
+        addOp(
+          `Radar: ${act} (${lado})`,
+          `Precio ref: ${s.precio ?? "--"} ${rsiTxt ? "• " + rsiTxt : ""}`.trim(),
+          lado.includes("COMPRA") ? "COMPRA" : lado.includes("VENTA") ? "VENTA" : "RADAR"
+        );
+      });
+
+      const respaldos = [
+        ["Segmento: Criptos (BTC/ETH/SOL)", "Seguimiento de volatilidad y momentum en modo simulado.", "VIGILAR"],
+        ["Segmento: Tecnología / Semis", "Revisión de tendencia y zonas de extensión en radar.", "VIGILAR"],
+        ["Segmento: Apertura Mercado", "Observación de liquidez en primeras horas operativas.", "OBSERVAR"],
+        ["Segmento: Cierre / Tarde", "Control de cambios de ritmo hacia el cierre.", "OBSERVAR"],
+        ["Segmento: Protección de Riesgo", "Respetar límites simulados antes de cualquier ajuste.", "REGLA"],
+        ["Segmento: Disciplina de 1 Cambio", "Ajustar un solo parámetro a la vez para medir efecto.", "REGLA"]
+      ];
+
+      let idx = 0;
+      while (opciones.length < 10 && idx < respaldos.length) {
+        const [t, sub, et] = respaldos[idx++];
+        addOp(t, sub, et);
+      }
+
+      return opciones;
     }
 
     function renderTodo(data) {
@@ -345,6 +450,13 @@
         `).join("")
         : `<tr><td colspan="6" class="py-4 text-center text-slate-500">Sin trades cerrados todavía.</td></tr>`;
 
+      const porActivo = {};
+      const porCarril = {};
+      trades.forEach(t => {
+        porActivo[t.activo] = (porActivo[t.activo] || 0) + Number(t.pnl || 0);
+        porCarril[t.carril] = (porCarril[t.carril] || 0) + Number(t.pnl || 0);
+      });
+
       if (typeof Chart !== "undefined") {
         let acum = 0;
         const labels = trades.map((_, i) => `#${i + 1}`);
@@ -373,13 +485,6 @@
               y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } }
             }
           }
-        });
-
-        const porActivo = {};
-        const porCarril = {};
-        trades.forEach(t => {
-          porActivo[t.activo] = (porActivo[t.activo] || 0) + Number(t.pnl || 0);
-          porCarril[t.carril] = (porCarril[t.carril] || 0) + Number(t.pnl || 0);
         });
 
         destroyChart("activos");
@@ -425,16 +530,16 @@
             }
           }
         });
-
-        const ordenActivos = Object.entries(porActivo).sort((a, b) => b[1] - a[1]);
-        const mejorActivo = ordenActivos[0];
-        const peorActivo = ordenActivos[ordenActivos.length - 1];
-        document.getElementById("guiaSemanal").innerHTML = `
-          <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Mantener / observar:</strong> ${mejorActivo ? `${mejorActivo[0]} (${fmtMXN(mejorActivo[1])})` : "esperar cierres"}.</li>
-          <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Revisar o pausar 1 semana:</strong> ${peorActivo ? `${peorActivo[0]} (${fmtMXN(peorActivo[1])})` : "esperar cierres"}.</li>
-          <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Regla de oro:</strong> cambia <strong>solo 1 parámetro por semana</strong> y mantén el flujo en <code>SIMULADO</code>.</li>
-        `;
       }
+
+      const ordenActivos = Object.entries(porActivo).sort((a, b) => b[1] - a[1]);
+      const mejorActivo = ordenActivos[0];
+      const peorActivo = ordenActivos[ordenActivos.length - 1];
+      document.getElementById("guiaSemanal").innerHTML = `
+        <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Mantener / observar:</strong> ${mejorActivo ? `${mejorActivo[0]} (${fmtMXN(mejorActivo[1])})` : "esperar cierres"}.</li>
+        <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Revisar o pausar 1 semana:</strong> ${peorActivo ? `${peorActivo[0]} (${fmtMXN(peorActivo[1])})` : "esperar cierres"}.</li>
+        <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Regla de oro:</strong> cambia <strong>solo 1 parámetro por semana</strong> y mantén el flujo en <code>SIMULADO</code>.</li>
+      `;
 
       if (typeof Plotly !== "undefined") {
         const activosUnicos = [...new Set(trades.map(t => t.activo))];
@@ -465,20 +570,18 @@
         document.getElementById("chart3D").textContent = "Mapa 3D no disponible sin conexión a Plotly.";
       }
 
-      const recs = Array.isArray(data.reporte)
-        ? data.reporte
-        : ((data.reporte && data.reporte.recomendaciones) || []);
-      document.getElementById("listaRecomendaciones").innerHTML = recs.length
-        ? recs.map(r => `
-          <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-start justify-between gap-2">
-            <div>
-              <div class="font-semibold text-slate-200">${r.segmento || r.titulo || "Segmento"}</div>
-              <div class="text-slate-400 mt-0.5">${r.detalle || r.mensaje || ""}</div>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">${r.accion || "REVISAR"}</span>
+      const senales = extraerSenales(data.handoff);
+      const opciones = construirOpcionesAnalisis(data, trades, senales);
+      document.getElementById("contadorOpciones").textContent = `${opciones.length} opciones`;
+      document.getElementById("listaRecomendaciones").innerHTML = opciones.map(op => `
+        <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-start justify-between gap-2">
+          <div>
+            <div class="font-semibold text-slate-200">${op.titulo}</div>
+            <div class="text-slate-400 mt-0.5">${op.subtitulo}</div>
           </div>
-        `).join("")
-        : `<div class="text-slate-500">Sin recomendaciones registradas en reporte_analista.json.</div>`;
+          <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">${op.etiqueta}</span>
+        </div>
+      `).join("");
 
       const est = data.estado || {};
       const abiertas = Array.isArray(est.abiertas) ? est.abiertas : (est.posiciones_abiertas || []);
@@ -491,8 +594,46 @@
       rf.className = `text-2xl font-bold mt-1 ${flotante >= 0 ? "text-emerald-400" : "text-rose-400"}`;
       document.getElementById("radarVix").textContent = est.vix_ref ?? "--";
 
-      document.getElementById("jsonHandoff").textContent = JSON.stringify(data.handoff || {}, null, 2);
-      document.getElementById("jsonEstado").textContent = JSON.stringify(est, null, 2);
+      document.getElementById("tarjetasSenales").innerHTML = senales.length
+        ? senales.map(s => {
+            const act = s.activo || s.symbol || s.ticker || "ACTIVO";
+            const lado = (s.lado || s.side || s.accion || "SEÑAL").toUpperCase();
+            const esCompra = lado.includes("COMPRA") || lado.includes("LONG");
+            const badgeCls = esCompra
+              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+              : "bg-rose-500/20 text-rose-300 border-rose-500/30";
+            return `
+              <div class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-sm text-slate-100">${act}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">${lado}</span>
+                </div>
+                <div class="text-slate-300">Precio ref: <strong class="text-white">${s.precio ?? "--"}</strong></div>
+                <div class="text-slate-400 text-[11px]">
+                  RSI: ${s.rsi !== undefined ? Number(s.rsi).toFixed(2) : "--"} • MACD: ${s.macd_hist !== undefined ? Number(s.macd_hist).toFixed(4) : "--"}
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="text-slate-500 col-span-2">Sin señales registradas por el radar en este momento.</div>`;
+
+      document.getElementById("tarjetasAbiertas").innerHTML = abiertas.length
+        ? abiertas.map(p => {
+            const act = p.activo || p.symbol || p.ticker || "ACTIVO";
+            const lado = (p.lado || p.side || "POSICIÓN").toUpperCase();
+            const carril = p.carril || p.estrategia || "--";
+            const flot = Number(p.flotante_mxn || p.flotante || 0);
+            return `
+              <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                  <div class="font-semibold text-slate-100">${act} <span class="text-xs font-normal text-slate-400">(${lado} • ${carril})</span></div>
+                  <div class="text-slate-400 text-[11px] mt-0.5">Entrada: ${p.entrada ?? "--"}</div>
+                </div>
+                <div class="font-bold text-sm ${flot >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(flot)}</div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="text-slate-500">No hay posiciones abiertas en este momento.</div>`;
     }
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -514,7 +655,8 @@
     });
 
     document.getElementById("btnRecargar").addEventListener("click", cargarDatos);
-    document.getElementById("fuenteDatos").addEventListener("change", cargarDatos);
+    document.getElementById("repoSelect").addEventListener("change", cargarDatos);
+    document.getElementById("ramaSelect").addEventListener("change", cargarDatos);
 
     cargarDatos();
   </script>
