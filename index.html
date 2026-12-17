@@ -145,4 +145,378 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="glass rounded-2xl p-4">
           <h2 class="text-sm font-semibold text-slate-200 mb-3">Diagnóstico del Analista (reporte_analista.json)</h2>
-          <div id
+          <div id="listaRecomendaciones" class="space-y-2 text-xs"></div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Guía Semanal: Qué Agregar, Quitar o Ajustar</h2>
+          <ul id="guiaSemanal" class="space-y-2 text-xs text-slate-300"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: BOT CEREBRO / RADAR -->
+    <section id="tab-cerebro" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Estado del Bot</div>
+          <div id="radarEstado" class="text-lg font-bold mt-1 text-emerald-400">--</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Posiciones Abiertas</div>
+          <div id="radarAbiertas" class="text-2xl font-bold mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Flotante Actual</div>
+          <div id="radarFlotante" class="text-2xl font-bold mt-1">$0.00</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">VIX Referencia</div>
+          <div id="radarVix" class="text-2xl font-bold mt-1">--</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Handoff del Radar al Quirúrgico (handoff_radar_ia.json)</h2>
+          <pre id="jsonHandoff" class="text-[11px] bg-slate-950/90 border border-slate-800 rounded-xl p-3 overflow-auto max-h-72 text-sky-200"></pre>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Posiciones Abiertas / Estado (estado_bot.json)</h2>
+          <pre id="jsonEstado" class="text-[11px] bg-slate-950/90 border border-slate-800 rounded-xl p-3 overflow-auto max-h-72 text-emerald-200"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DEMO_DATA = {
+      trades: [
+        { fecha: "2026-12-10 10:15", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", pnl: 50 },
+        { fecha: "2026-12-10 14:40", activo: "ETH", carril: "ESTRUCTURAL", hora: 14, motivo: "STOP_LOSS_AUTO", pnl: -35 },
+        { fecha: "2026-12-11 09:30", activo: "SOL", carril: "RAPIDO", hora: 9, motivo: "TAKE_PROFIT_AUTO", pnl: 48 },
+        { fecha: "2026-12-11 16:20", activo: "BTC", carril: "ESTRUCTURAL", hora: 16, motivo: "STOP_LOSS_AUTO", pnl: -35 },
+        { fecha: "2026-12-12 11:05", activo: "ETH", carril: "RAPIDO", hora: 11, motivo: "TAKE_PROFIT_AUTO", pnl: 52 },
+        { fecha: "2026-12-13 13:10", activo: "NVDA", carril: "ESTRUCTURAL", hora: 13, motivo: "TAKE_PROFIT_AUTO", pnl: 45 },
+        { fecha: "2026-12-14 15:00", activo: "SOL", carril: "RAPIDO", hora: 15, motivo: "STOP_LOSS_AUTO", pnl: -35 },
+        { fecha: "2026-12-15 10:45", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", pnl: 50 }
+      ],
+      estado: {
+        modo: "SIMULADO",
+        estado: "ACTIVO",
+        vix_ref: 16.8,
+        abiertas: [
+          { activo: "BTC", carril: "RAPIDO", entrada: 98400, flotante_mxn: 12.5 },
+          { activo: "ETH", carril: "ESTRUCTURAL", entrada: 3420, flotante_mxn: -4.2 }
+        ]
+      },
+      handoff: {
+        timestamp: "2026-12-16T19:55:00",
+        candidatos_evaluados: ["BTC", "ETH", "SOL", "NVDA"],
+        seleccionado: { activo: "BTC", carril: "RAPIDO", sesgo: "LARGO", rsi: 54.2, volumen_rel: 1.38 }
+      },
+      reporte: {
+        recomendaciones: [
+          { segmento: "Carril RAPIDO", accion: "MANTENER", detalle: "Mejor promedio neto en la muestra demo." },
+          { segmento: "Hora 15:00-16:00", accion: "REVISAR", detalle: "Mayor ruido y activaciones de STOP_LOSS_AUTO." },
+          { segmento: "Activo ETH (ESTRUCTURAL)", accion: "AJUSTAR", detalle: "Validar si el stop de -35 MXN es muy corto." }
+        ]
+      }
+    };
+
+    const charts = {};
+
+    function parseCSV(text) {
+      const lines = (text || "").trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",").map(h => h.trim().toLowerCase());
+      return lines.slice(1).map(line => {
+        const cols = line.split(",");
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = (cols[i] || "").trim(); });
+        const pnlRaw = obj.pnl_mxn ?? obj.pnl ?? obj.ganancia ?? obj.resultado ?? 0;
+        const pnlVal = parseFloat(String(pnlRaw).replace(/[^0-9.-]/g, ""));
+        const fecha = obj.fecha_cierre || obj.fecha || obj.timestamp || "-";
+        const horaRaw = obj.hora || (fecha.split(" ")[1] || "12");
+        const horaNum = parseInt(horaRaw, 10);
+        return {
+          fecha,
+          activo: obj.activo || obj.symbol || obj.ticker || "N/A",
+          carril: obj.carril || obj.estrategia || "RAPIDO",
+          hora: Number.isFinite(horaNum) ? Math.max(0, Math.min(23, horaNum)) : 12,
+          motivo: obj.motivo || obj.razon_salida || obj.salida || "-",
+          pnl: Number.isFinite(pnlVal) ? pnlVal : 0
+        };
+      });
+    }
+
+    async function fetchOptional(url, isJson = true) {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return isJson ? await res.json() : await res.text();
+    }
+
+    async function cargarDatos() {
+      const fuente = document.getElementById("fuenteDatos").value;
+      const repo = document.getElementById("repoInput").value.trim() || "luastrong-arch/bot-radar-quirurgico";
+      const rama = document.getElementById("ramaInput").value.trim() || "main";
+      const statusTexto = document.getElementById("statusTexto");
+      const badge = document.getElementById("badgeModo");
+
+      if (fuente === "demo") {
+        statusTexto.textContent = "Mostrando datos de ejemplo (demo local).";
+        badge.textContent = "DEMO / SIMULADO";
+        renderTodo(DEMO_DATA);
+        document.getElementById("ultimaActualizacion").textContent = "Actualizado: " + new Date().toLocaleTimeString();
+        return;
+      }
+
+      const base = `https://raw.githubusercontent.com/${repo}/${rama}/datos_bot`;
+      statusTexto.textContent = `Consultando ${base} ...`;
+
+      const data = { trades: [], estado: {}, handoff: {}, reporte: {} };
+      let okCount = 0;
+
+      try {
+        const csv = await fetchOptional(`${base}/diario_ia_trades.csv`, false);
+        const parsed = parseCSV(csv);
+        if (parsed.length > 0) data.trades = parsed;
+        okCount++;
+      } catch (_) {}
+
+      try { data.estado = await fetchOptional(`${base}/estado_bot.json`, true); okCount++; } catch (_) {}
+      try { data.handoff = await fetchOptional(`${base}/handoff_radar_ia.json`, true); okCount++; } catch (_) {}
+      try { data.reporte = await fetchOptional(`${base}/reporte_analista.json`, true); okCount++; } catch (_) {}
+
+      if (okCount === 0) {
+        statusTexto.textContent = `Sin archivos en ${repo}/${rama}/datos_bot/ todavía. Mostrando respaldo DEMO.`;
+        badge.textContent = "RESPALDO DEMO";
+        renderTodo(DEMO_DATA);
+      } else {
+        if (!data.trades.length) data.trades = DEMO_DATA.trades;
+        statusTexto.textContent = `Conectado a GitHub: ${okCount}/4 fuentes respondieron desde datos_bot/.`;
+        badge.textContent = (data.estado && data.estado.modo) ? data.estado.modo : "SIMULADO";
+        renderTodo(data);
+      }
+
+      document.getElementById("ultimaActualizacion").textContent = "Actualizado: " + new Date().toLocaleTimeString();
+    }
+
+    function fmtMXN(n) {
+      const val = Number.isFinite(Number(n)) ? Number(n) : 0;
+      const sign = val >= 0 ? "+" : "";
+      return `${sign}$${val.toFixed(2)}`;
+    }
+
+    function destroyChart(id) {
+      if (charts[id]) {
+        charts[id].destroy();
+        delete charts[id];
+      }
+    }
+
+    function renderTodo(data) {
+      const trades = Array.isArray(data.trades) ? data.trades : [];
+      const totalPnl = trades.reduce((a, t) => a + Number(t.pnl || 0), 0);
+      const wins = trades.filter(t => Number(t.pnl || 0) > 0).length;
+      const winRate = trades.length ? ((wins / trades.length) * 100).toFixed(1) : "0.0";
+      const avg = trades.length ? (totalPnl / trades.length) : 0;
+
+      const kpiPnl = document.getElementById("kpiPnl");
+      kpiPnl.textContent = fmtMXN(totalPnl);
+      kpiPnl.className = `text-2xl font-bold mt-1 ${totalPnl >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+
+      document.getElementById("kpiTrades").textContent = trades.length;
+      document.getElementById("kpiWinRate").textContent = `${winRate}%`;
+      const kpiAvg = document.getElementById("kpiPromedio");
+      kpiAvg.textContent = fmtMXN(avg);
+      kpiAvg.className = `text-2xl font-bold mt-1 ${avg >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+
+      const tbody = document.getElementById("tablaTrades");
+      tbody.innerHTML = trades.length
+        ? trades.slice().reverse().map(t => `
+          <tr>
+            <td class="py-2 pr-3 text-slate-300">${t.fecha}</td>
+            <td class="py-2 pr-3 font-semibold">${t.activo}</td>
+            <td class="py-2 pr-3 text-slate-400">${t.carril}</td>
+            <td class="py-2 pr-3 text-slate-400">${t.hora}:00</td>
+            <td class="py-2 pr-3 text-slate-400">${t.motivo}</td>
+            <td class="py-2 text-right font-semibold ${Number(t.pnl) >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(t.pnl)}</td>
+          </tr>
+        `).join("")
+        : `<tr><td colspan="6" class="py-4 text-center text-slate-500">Sin trades cerrados todavía.</td></tr>`;
+
+      if (typeof Chart !== "undefined") {
+        let acum = 0;
+        const labels = trades.map((_, i) => `#${i + 1}`);
+        const serieAcum = trades.map(t => { acum += Number(t.pnl || 0); return Number(acum.toFixed(2)); });
+
+        destroyChart("curva");
+        charts.curva = new Chart(document.getElementById("chartCurvaPnl"), {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{
+              label: "PnL Acumulado (MXN)",
+              data: serieAcum,
+              borderColor: "#38bdf8",
+              backgroundColor: "rgba(56,189,248,0.16)",
+              fill: true,
+              tension: 0.25
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#cbd5e1" } } },
+            scales: {
+              x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } },
+              y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } }
+            }
+          }
+        });
+
+        const porActivo = {};
+        const porCarril = {};
+        trades.forEach(t => {
+          porActivo[t.activo] = (porActivo[t.activo] || 0) + Number(t.pnl || 0);
+          porCarril[t.carril] = (porCarril[t.carril] || 0) + Number(t.pnl || 0);
+        });
+
+        destroyChart("activos");
+        charts.activos = new Chart(document.getElementById("chartActivos"), {
+          type: "bar",
+          data: {
+            labels: Object.keys(porActivo),
+            datasets: [{
+              label: "PnL por Activo (MXN)",
+              data: Object.values(porActivo),
+              backgroundColor: Object.values(porActivo).map(v => v >= 0 ? "#10b981" : "#f43f5e")
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+              y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } }
+            }
+          }
+        });
+
+        destroyChart("carriles");
+        charts.carriles = new Chart(document.getElementById("chartCarriles"), {
+          type: "bar",
+          data: {
+            labels: Object.keys(porCarril),
+            datasets: [{
+              label: "PnL por Carril (MXN)",
+              data: Object.values(porCarril),
+              backgroundColor: Object.values(porCarril).map(v => v >= 0 ? "#38bdf8" : "#f97316")
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+              y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } }
+            }
+          }
+        });
+
+        const ordenActivos = Object.entries(porActivo).sort((a, b) => b[1] - a[1]);
+        const mejorActivo = ordenActivos[0];
+        const peorActivo = ordenActivos[ordenActivos.length - 1];
+        document.getElementById("guiaSemanal").innerHTML = `
+          <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Mantener / observar:</strong> ${mejorActivo ? `${mejorActivo[0]} (${fmtMXN(mejorActivo[1])})` : "esperar cierres"}.</li>
+          <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Revisar o pausar 1 semana:</strong> ${peorActivo ? `${peorActivo[0]} (${fmtMXN(peorActivo[1])})` : "esperar cierres"}.</li>
+          <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Regla de oro:</strong> cambia <strong>solo 1 parámetro por semana</strong> y mantén el flujo en <code>SIMULADO</code>.</li>
+        `;
+      }
+
+      if (typeof Plotly !== "undefined") {
+        const activosUnicos = [...new Set(trades.map(t => t.activo))];
+        const trace3D = {
+          x: trades.map(t => activosUnicos.indexOf(t.activo)),
+          y: trades.map(t => Number(t.hora || 12)),
+          z: trades.map(t => Number(t.pnl || 0)),
+          text: trades.map(t => `${t.activo} (${t.carril})<br>Hora: ${t.hora}:00<br>PnL: ${fmtMXN(t.pnl)}`),
+          mode: "markers",
+          type: "scatter3d",
+          marker: {
+            size: 7,
+            color: trades.map(t => Number(t.pnl || 0)),
+            colorscale: [[0, "#f43f5e"], [0.5, "#facc15"], [1, "#10b981"]],
+            opacity: 0.92
+          }
+        };
+        Plotly.newPlot("chart3D", [trace3D], {
+          margin: { l: 0, r: 0, b: 0, t: 0 },
+          paper_bgcolor: "rgba(0,0,0,0)",
+          scene: {
+            xaxis: { title: "Activo", tickvals: activosUnicos.map((_, i) => i), ticktext: activosUnicos, color: "#94a3b8" },
+            yaxis: { title: "Hora", color: "#94a3b8" },
+            zaxis: { title: "PnL MXN", color: "#94a3b8" }
+          }
+        }, { displayModeBar: false, responsive: true });
+      } else {
+        document.getElementById("chart3D").textContent = "Mapa 3D no disponible sin conexión a Plotly.";
+      }
+
+      const recs = Array.isArray(data.reporte)
+        ? data.reporte
+        : ((data.reporte && data.reporte.recomendaciones) || []);
+      document.getElementById("listaRecomendaciones").innerHTML = recs.length
+        ? recs.map(r => `
+          <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-start justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-200">${r.segmento || r.titulo || "Segmento"}</div>
+              <div class="text-slate-400 mt-0.5">${r.detalle || r.mensaje || ""}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">${r.accion || "REVISAR"}</span>
+          </div>
+        `).join("")
+        : `<div class="text-slate-500">Sin recomendaciones registradas en reporte_analista.json.</div>`;
+
+      const est = data.estado || {};
+      const abiertas = Array.isArray(est.abiertas) ? est.abiertas : (est.posiciones_abiertas || []);
+      const flotante = abiertas.reduce((a, p) => a + Number(p.flotante_mxn || p.flotante || 0), 0);
+
+      document.getElementById("radarEstado").textContent = est.estado || "SIMULADO";
+      document.getElementById("radarAbiertas").textContent = abiertas.length;
+      const rf = document.getElementById("radarFlotante");
+      rf.textContent = fmtMXN(flotante);
+      rf.className = `text-2xl font-bold mt-1 ${flotante >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+      document.getElementById("radarVix").textContent = est.vix_ref ?? "--";
+
+      document.getElementById("jsonHandoff").textContent = JSON.stringify(data.handoff || {}, null, 2);
+      document.getElementById("jsonEstado").textContent = JSON.stringify(est, null, 2);
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.classList.remove("tab-active");
+          b.classList.add("glass", "text-slate-300");
+        });
+        btn.classList.add("tab-active");
+        btn.classList.remove("glass", "text-slate-300");
+
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById(`tab-${target}`).classList.remove("hidden");
+        if (target === "pnl" && typeof Plotly !== "undefined") {
+          try { Plotly.Plots.resize("chart3D"); } catch (_) {}
+        }
+      });
+    });
+
+    document.getElementById("btnRecargar").addEventListener("click", cargarDatos);
+    document.getElementById("fuenteDatos").addEventListener("change", cargarDatos);
+
+    cargarDatos();
+  </script>
+</body>
+</html>
