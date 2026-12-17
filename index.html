@@ -237,6 +237,17 @@
         </div>
       </div>
     </section>
+
+    <!-- Disparador manual con bloqueo de 15 segundos -->
+    <div class="glass rounded-2xl p-4 flex flex-wrap items-center gap-3">
+      <button id="btnRunBot" type="button"
+        class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs md:text-sm font-semibold px-4 py-2 rounded-lg transition">
+        Run Bot
+      </button>
+      <span id="estadoRunBot" class="text-xs text-slate-300">
+        Listo para disparar workflow simulado.
+      </span>
+    </div>
   </div>
 
   <script>
@@ -971,6 +982,55 @@
     document.getElementById("ramaSelect").addEventListener("change", cargarDatos);
 
     cargarDatos();
+
+    (function () {
+      const btn = document.getElementById("btnRunBot");
+      const estado = document.getElementById("estadoRunBot");
+      if (!btn || !estado) return;
+
+      let intervalo = null;
+
+      function bloquear15s() {
+        let segundos = 15;
+        btn.disabled = true;
+        btn.textContent = `Espera ${segundos}s...`;
+
+        clearInterval(intervalo);
+        intervalo = setInterval(() => {
+          segundos -= 1;
+          if (segundos > 0) {
+            btn.textContent = `Espera ${segundos}s...`;
+          } else {
+            clearInterval(intervalo);
+            intervalo = null;
+            btn.disabled = false;
+            btn.textContent = "Run Bot";
+          }
+        }, 1000);
+      }
+
+      btn.addEventListener("click", async () => {
+        if (btn.disabled) return;
+        bloquear15s();
+        estado.textContent = "Disparando workflow en GitHub Actions...";
+
+        try {
+          const res = await fetch("/api/run-bot", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" }
+          });
+          const data = await res.json();
+
+          if (res.ok && data.ok) {
+            estado.textContent = data.mensaje || "Workflow disparado correctamente.";
+          } else {
+            estado.textContent = `Error: ${data.error || "No se pudo disparar el workflow."}`;
+          }
+        } catch (err) {
+          estado.textContent = "Error de conexión con /api/run-bot.";
+        }
+      });
+    })();
   </script>
 </body>
 </html>
