@@ -272,18 +272,18 @@
         vix_ref: 16.8,
         ultima_actualizacion: new Date().toISOString().replace("T", " ").slice(0, 19),
         abiertas: [
-          { activo: "BTC", lado: "COMPRA", carril: "RAPIDO", entrada: 98400, flotante_mxn: 12.5 },
-          { activo: "ETH", lado: "COMPRA", carril: "ESTRUCTURAL", entrada: 3420, flotante_mxn: -4.2 }
+          { activo: "BTC", lado: "COMPRA", carril: "RAPIDO", entrada: 98400, flotante_mxn: 12.5, fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19) },
+          { activo: "ETH", lado: "COMPRA", carril: "ESTRUCTURAL", entrada: 3420, flotante_mxn: -4.2, fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19) }
         ]
       },
       handoff: {
         fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19),
         senales: [
-          { activo: "BTC", lado: "COMPRA", precio: 98650, rsi: 54.2, macd_hist: 0.142 },
-          { activo: "IONQ", lado: "VENTA", precio: 29.97, rsi: 69.47, macd_hist: 0.09776 },
-          { activo: "SMH", lado: "VENTA", precio: 431.76, rsi: 66.67, macd_hist: 2.15921 },
-          { activo: "AMD", lado: "COMPRA", precio: 134.2, rsi: 48.1, macd_hist: 0.054 },
-          { activo: "TSLA", lado: "VENTA", precio: 418.5, rsi: 71.2, macd_hist: -0.19 }
+          { activo: "BTC", lado: "COMPRA", precio: 98650, rsi: 54.2, macd_hist: 0.142, fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19) },
+          { activo: "IONQ", lado: "VENTA", precio: 29.97, rsi: 69.47, macd_hist: 0.09776, fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19) },
+          { activo: "SMH", lado: "VENTA", precio: 431.76, rsi: 66.67, macd_hist: 2.15921, fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19) },
+          { activo: "AMD", lado: "COMPRA", precio: 134.2, rsi: 48.1, macd_hist: 0.054, fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19) },
+          { activo: "TSLA", lado: "VENTA", precio: 418.5, rsi: 71.2, macd_hist: -0.19, fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19) }
         ]
       },
       reporte: {
@@ -359,6 +359,24 @@
       const d = new Date(limpia);
       if (!Number.isNaN(d.getTime())) return d;
       return null;
+    }
+
+    function formatearFechaHoraLegible(valor) {
+      if (!valor) return null;
+      const str = String(valor).trim();
+      if (!str) return null;
+      const d = parsearFechaLocal(str);
+      if (d) {
+        return d.toLocaleString("es-MX", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+      }
+      return str;
     }
 
     function actualizarAlertaPausa(data, okCount, esDemo) {
@@ -903,6 +921,11 @@
       }).join("");
 
       const est = data.estado || {};
+      const handoffObj = data.handoff || {};
+      const fechaRadarRespaldo = formatearFechaHoraLegible(
+        handoffObj.fecha_hora || handoffObj.timestamp || est.ultima_evaluacion_radar || est.ultima_actualizacion
+      );
+
       const abiertas = Array.isArray(est.abiertas) ? est.abiertas : (est.posiciones_abiertas || []);
       const flotante = abiertas.reduce((a, p) => a + Number(p.pnl_flotante ?? p.flotante_mxn ?? p.flotante ?? 0), 0);
 
@@ -924,12 +947,17 @@
               : esVenta
               ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
               : "bg-amber-500/20 text-amber-300 border-amber-500/30";
+            const fechaSenal = formatearFechaHoraLegible(
+              s.fecha_hora || s.timestamp || s.fecha || s.hora
+            ) || fechaRadarRespaldo || "Sin fecha/hora";
+
             return `
               <div class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-sm text-slate-100">${act}</span>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">${lado}</span>
                 </div>
+                <div class="text-amber-300/90 text-[11px] font-medium">🕒 ${fechaSenal}</div>
                 <div class="text-slate-300">Precio ref: <strong class="text-white">${s.precio ?? "--"}</strong></div>
                 <div class="text-slate-400 text-[11px]">
                   RSI: ${s.rsi !== undefined ? Number(s.rsi).toFixed(2) : "--"} • MACD: ${s.macd_hist !== undefined ? Number(s.macd_hist).toFixed(4) : "--"}
@@ -946,11 +974,15 @@
             const carril = p.carril || p.estrategia || "--";
             const entrada = p.precio_entrada ?? p.entrada ?? "--";
             const flot = Number(p.pnl_flotante ?? p.flotante_mxn ?? p.flotante ?? 0);
+            const fechaPos = formatearFechaHoraLegible(
+              p.fecha_hora || p.hora_entrada || p.fecha || p.timestamp
+            );
+
             return `
               <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-3">
                 <div>
                   <div class="font-semibold text-slate-100">${act} <span class="text-xs font-normal text-slate-400">(${lado} • ${carril})</span></div>
-                  <div class="text-slate-400 text-[11px] mt-0.5">Entrada: ${entrada}</div>
+                  <div class="text-slate-400 text-[11px] mt-0.5">Entrada: ${entrada}${fechaPos ? ` • 🕒 ${fechaPos}` : ""}</div>
                 </div>
                 <div class="font-bold text-sm ${flot >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(flot)}</div>
               </div>
