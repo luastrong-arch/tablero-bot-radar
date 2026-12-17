@@ -152,6 +152,36 @@
         </div>
       </div>
 
+      <!-- Aprendizaje / Revisión Mensual y Semanal para Ajuste Manual -->
+      <div class="glass rounded-2xl p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-200">Aprendizaje y Ajustes Manuales (Semanal y Mensual)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Resume lo que mejor rindió en cada mes y semana para que tú apliques <strong>1 ajuste manual a la vez</strong> sin reescribir código.
+            </p>
+          </div>
+          <span class="text-[11px] px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
+            AJUSTE MANUAL GUIADO
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+          <div class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 space-y-2">
+            <div class="font-semibold text-slate-200">Resumen Mensual (Por Mes)</div>
+            <div id="resumenMensual" class="space-y-2 text-slate-300"></div>
+          </div>
+          <div class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 space-y-2">
+            <div class="font-semibold text-slate-200">Resumen Semanal (Por Semana)</div>
+            <div id="resumenSemanal" class="space-y-2 text-slate-300"></div>
+          </div>
+          <div class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 space-y-2">
+            <div class="font-semibold text-slate-200">Qué Modificar Manualmente (1 Cambio)</div>
+            <div id="planAjusteManual" class="space-y-2 text-slate-300"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="glass rounded-2xl p-4 lg:col-span-2">
           <div class="flex items-center justify-between gap-2 mb-3">
@@ -204,6 +234,8 @@
   <script>
     const DEMO_DATA = {
       trades: [
+        { fecha: "2026-11-24 10:15", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", pnl: 42 },
+        { fecha: "2026-11-26 14:40", activo: "ETH", carril: "ESTRUCTURAL", hora: 14, motivo: "STOP_LOSS_AUTO", pnl: -28 },
         { fecha: "2026-12-10 10:15", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", pnl: 50 },
         { fecha: "2026-12-10 14:40", activo: "ETH", carril: "ESTRUCTURAL", hora: 14, motivo: "STOP_LOSS_AUTO", pnl: -35 },
         { fecha: "2026-12-11 09:30", activo: "SOL", carril: "RAPIDO", hora: 9, motivo: "TAKE_PROFIT_AUTO", pnl: 48 },
@@ -346,6 +378,96 @@
         }
       });
       return out;
+    }
+
+    function obtenerClaveMes(fechaStr) {
+      const m = String(fechaStr || "").match(/(\d{4}-\d{2})/);
+      return m ? m[1] : "Actual";
+    }
+
+    function obtenerClaveSemana(fechaStr) {
+      const m = String(fechaStr || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return "Semana actual";
+      const dia = parseInt(m[3], 10);
+      const sem = Math.max(1, Math.min(5, Math.ceil(dia / 7)));
+      return `${m[1]}-${m[2]} · Sem ${sem}`;
+    }
+
+    function renderAprendizajePeriodico(trades, porActivo, porCarril, porHora) {
+      const porMes = {};
+      const porSem = {};
+
+      trades.forEach(t => {
+        const mes = obtenerClaveMes(t.fecha);
+        const sem = obtenerClaveSemana(t.fecha);
+        if (!porMes[mes]) porMes[mes] = { pnl: 0, trades: 0, wins: 0 };
+        porMes[mes].pnl += Number(t.pnl || 0);
+        porMes[mes].trades += 1;
+        if (Number(t.pnl || 0) > 0) porMes[mes].wins += 1;
+
+        if (!porSem[sem]) porSem[sem] = { pnl: 0, trades: 0, wins: 0 };
+        porSem[sem].pnl += Number(t.pnl || 0);
+        porSem[sem].trades += 1;
+        if (Number(t.pnl || 0) > 0) porSem[sem].wins += 1;
+      });
+
+      const mesesOrden = Object.entries(porMes).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3);
+      document.getElementById("resumenMensual").innerHTML = mesesOrden.length
+        ? mesesOrden.map(([mes, info]) => {
+            const wr = info.trades ? ((info.wins / info.trades) * 100).toFixed(0) : 0;
+            return `
+              <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80 flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-semibold text-slate-100">Mes ${mes}</div>
+                  <div class="text-[11px] text-slate-400">${info.trades} cierres • Win rate ${wr}%</div>
+                </div>
+                <span class="font-bold ${info.pnl >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(info.pnl)}</span>
+              </div>
+            `;
+          }).join("")
+        : `<div class="text-slate-500">Sin cierres mensuales aún.</div>`;
+
+      const semsOrden = Object.entries(porSem).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3);
+      document.getElementById("resumenSemanal").innerHTML = semsOrden.length
+        ? semsOrden.map(([sem, info]) => {
+            const wr = info.trades ? ((info.wins / info.trades) * 100).toFixed(0) : 0;
+            return `
+              <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80 flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-semibold text-slate-100">${sem}</div>
+                  <div class="text-[11px] text-slate-400">${info.trades} cierres • Win rate ${wr}%</div>
+                </div>
+                <span class="font-bold ${info.pnl >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(info.pnl)}</span>
+              </div>
+            `;
+          }).join("")
+        : `<div class="text-slate-500">Sin cierres semanales aún.</div>`;
+
+      const mejorAct = Object.entries(porActivo).sort((a, b) => b[1] - a[1])[0];
+      const peorAct = Object.entries(porActivo).sort((a, b) => a[1] - b[1])[0];
+      const mejorCarril = Object.entries(porCarril).sort((a, b) => b[1] - a[1])[0];
+      const mejorHora = Object.entries(porHora).sort((a, b) => b[1] - a[1])[0];
+
+      document.getElementById("planAjusteManual").innerHTML = `
+        <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80">
+          <div class="text-emerald-300 font-semibold">1. Qué reforzar este mes/semana:</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">
+            ${mejorAct ? `Activo ${mejorAct[0]} (${fmtMXN(mejorAct[1])})` : "Sin datos"}${mejorCarril ? ` • Carril ${mejorCarril[0]}` : ""}${mejorHora ? ` • Hora ${mejorHora[0]}:00` : ""}.
+          </div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80">
+          <div class="text-rose-300 font-semibold">2. Qué revisar o ajustar a mano:</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">
+            ${peorAct && peorAct[1] < 0 ? `Revisar reglas o filtro en ${peorAct[0]} (${fmtMXN(peorAct[1])}) antes de aumentar tamaño.` : "Sin pérdidas marcadas; mantener disciplina y observar más cierres."}
+          </div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80">
+          <div class="text-amber-300 font-semibold">3. Regla de cambio manual:</div>
+          <div class="text-[11px] text-slate-300 mt-0.5">
+            Edita <strong>solo 1 parámetro o segmento</strong> por semana/mes en tu código y mide en <code>SIMULADO</code>.
+          </div>
+        </div>
+      `;
     }
 
     function construirBarrasRadar(porActivo, senales) {
@@ -515,13 +637,16 @@
 
       const porActivo = {};
       const porCarril = {};
+      const porHora = {};
       trades.forEach(t => {
         porActivo[t.activo] = (porActivo[t.activo] || 0) + Number(t.pnl || 0);
         porCarril[t.carril] = (porCarril[t.carril] || 0) + Number(t.pnl || 0);
+        porHora[t.hora] = (porHora[t.hora] || 0) + Number(t.pnl || 0);
       });
 
       const senales = extraerSenales(data.handoff);
       const barrasRadar = construirBarrasRadar(porActivo, senales);
+      renderAprendizajePeriodico(trades, porActivo, porCarril, porHora);
 
       if (typeof Chart !== "undefined") {
         let acum = 0;
@@ -604,7 +729,7 @@
       document.getElementById("guiaSemanal").innerHTML = `
         <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Mantener / observar:</strong> ${mejorActivo ? `${mejorActivo[0]} (${fmtMXN(mejorActivo[1])})` : "esperar cierres"}.</li>
         <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Revisar o pausar 1 semana:</strong> ${peorActivo ? `${peorActivo[0]} (${fmtMXN(peorActivo[1])})` : "esperar cierres"}.</li>
-        <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Regla de oro:</strong> cambia <strong>solo 1 parámetro por semana</strong> y mantén el flujo en <code>SIMULADO</code>.</li>
+        <li class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">• <strong>Regla de oro:</strong> cambia <strong>solo 1 parámetro por semana/mes</strong> y mantén el flujo en <code>SIMULADO</code>.</li>
       `;
 
       if (typeof Plotly !== "undefined") {
