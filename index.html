@@ -35,6 +35,9 @@
           <span id="badgeModo" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
             SIMULADO
           </span>
+          <span id="badgeSalud" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            ACTIVO
+          </span>
         </div>
         <p class="text-xs md:text-sm text-slate-400 mt-1">
           Lee <code class="text-sky-300">datos_bot/</code> desde GitHub con respaldo automático de demostración.
@@ -63,10 +66,15 @@
       </div>
     </header>
 
-    <!-- Barra de estado -->
+    <!-- Barra de estado y alerta de pausa / sin datos -->
     <div id="statusBar" class="text-xs rounded-xl px-4 py-2.5 bg-slate-900/90 border border-slate-800 text-slate-300 flex flex-wrap items-center justify-between gap-2">
       <span id="statusTexto">Cargando tablero...</span>
-      <span id="ultimaActualizacion" class="text-slate-500"></span>
+      <span id="ultimaActualizacion" class="text-slate-400"></span>
+    </div>
+
+    <div id="alertaPausa" class="hidden text-xs md:text-sm rounded-xl px-4 py-3 bg-amber-500/15 border border-amber-500/40 text-amber-200 flex flex-wrap items-center justify-between gap-2">
+      <div id="alertaPausaTexto">Aviso de estado del bot.</div>
+      <span id="alertaPausaDetalle" class="text-[11px] text-amber-300/90"></span>
     </div>
 
     <!-- 3 Pestañas -->
@@ -123,7 +131,7 @@
               <th class="py-2 pr-3">Activo</th>
               <th class="py-2 pr-3">Carril</th>
               <th class="py-2 pr-3">Hora</th>
-              <th class="py-2 pr-3">Motivo</th>
+              <th class="py-2 pr-3">Motivo / Detalle</th>
               <th class="py-2 text-right">PnL (MXN)</th>
             </tr>
           </thead>
@@ -232,30 +240,33 @@
   </div>
 
   <script>
+    const UMBRAL_MINUTOS_ATRASO = 35;
+
     const DEMO_DATA = {
       trades: [
-        { fecha: "2026-11-24 10:15", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", pnl: 42 },
-        { fecha: "2026-11-26 14:40", activo: "ETH", carril: "ESTRUCTURAL", hora: 14, motivo: "STOP_LOSS_AUTO", pnl: -28 },
-        { fecha: "2026-12-10 10:15", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", pnl: 50 },
-        { fecha: "2026-12-10 14:40", activo: "ETH", carril: "ESTRUCTURAL", hora: 14, motivo: "STOP_LOSS_AUTO", pnl: -35 },
-        { fecha: "2026-12-11 09:30", activo: "SOL", carril: "RAPIDO", hora: 9, motivo: "TAKE_PROFIT_AUTO", pnl: 48 },
-        { fecha: "2026-12-11 16:20", activo: "BTC", carril: "ESTRUCTURAL", hora: 16, motivo: "STOP_LOSS_AUTO", pnl: -35 },
-        { fecha: "2026-12-12 11:05", activo: "ETH", carril: "RAPIDO", hora: 11, motivo: "TAKE_PROFIT_AUTO", pnl: 52 },
-        { fecha: "2026-12-13 13:10", activo: "NVDA", carril: "ESTRUCTURAL", hora: 13, motivo: "TAKE_PROFIT_AUTO", pnl: 45 },
-        { fecha: "2026-12-14 15:00", activo: "SOL", carril: "RAPIDO", hora: 15, motivo: "STOP_LOSS_AUTO", pnl: -35 },
-        { fecha: "2026-12-15 10:45", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", pnl: 50 }
+        { fecha: "2026-11-24 10:15:00", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", resumen: "BTC COMPRA (RAPIDO): entrada 96000 -> salida 96480 | PnL +42.00 MXN", pnl: 42 },
+        { fecha: "2026-11-26 14:40:00", activo: "ETH", carril: "ESTRUCTURAL", hora: 14, motivo: "STOP_LOSS_AUTO", resumen: "ETH COMPRA (ESTRUCTURAL): entrada 3300 -> salida 3270 | PnL -28.00 MXN", pnl: -28 },
+        { fecha: "2026-12-10 10:15:00", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", resumen: "BTC COMPRA (RAPIDO): entrada 97200 -> salida 97700 | PnL +50.00 MXN", pnl: 50 },
+        { fecha: "2026-12-10 14:40:00", activo: "ETH", carril: "ESTRUCTURAL", hora: 14, motivo: "STOP_LOSS_AUTO", resumen: "ETH COMPRA (ESTRUCTURAL): entrada 3410 -> salida 3375 | PnL -35.00 MXN", pnl: -35 },
+        { fecha: "2026-12-11 09:30:00", activo: "SOL", carril: "RAPIDO", hora: 9, motivo: "TAKE_PROFIT_AUTO", resumen: "SOL COMPRA (RAPIDO): entrada 210 -> salida 220 | PnL +48.00 MXN", pnl: 48 },
+        { fecha: "2026-12-11 16:20:00", activo: "BTC", carril: "ESTRUCTURAL", hora: 16, motivo: "STOP_LOSS_AUTO", resumen: "BTC COMPRA (ESTRUCTURAL): entrada 98500 -> salida 98150 | PnL -35.00 MXN", pnl: -35 },
+        { fecha: "2026-12-12 11:05:00", activo: "ETH", carril: "RAPIDO", hora: 11, motivo: "TAKE_PROFIT_AUTO", resumen: "ETH COMPRA (RAPIDO): entrada 3350 -> salida 3402 | PnL +52.00 MXN", pnl: 52 },
+        { fecha: "2026-12-13 13:10:00", activo: "NVDA", carril: "ESTRUCTURAL", hora: 13, motivo: "TAKE_PROFIT_AUTO", resumen: "NVDA COMPRA (ESTRUCTURAL): entrada 138 -> salida 144 | PnL +45.00 MXN", pnl: 45 },
+        { fecha: "2026-12-14 15:00:00", activo: "SOL", carril: "RAPIDO", hora: 15, motivo: "STOP_LOSS_AUTO", resumen: "SOL COMPRA (RAPIDO): entrada 222 -> salida 214 | PnL -35.00 MXN", pnl: -35 },
+        { fecha: "2026-12-15 10:45:00", activo: "BTC", carril: "RAPIDO", hora: 10, motivo: "TAKE_PROFIT_AUTO", resumen: "BTC COMPRA (RAPIDO): entrada 98100 -> salida 98600 | PnL +50.00 MXN", pnl: 50 }
       ],
       estado: {
         modo: "SIMULADO",
         estado: "ACTIVO",
         vix_ref: 16.8,
+        ultima_actualizacion: new Date().toISOString().replace("T", " ").slice(0, 19),
         abiertas: [
           { activo: "BTC", lado: "COMPRA", carril: "RAPIDO", entrada: 98400, flotante_mxn: 12.5 },
           { activo: "ETH", lado: "COMPRA", carril: "ESTRUCTURAL", entrada: 3420, flotante_mxn: -4.2 }
         ]
       },
       handoff: {
-        timestamp: "2026-12-16T19:55:00",
+        fecha_hora: new Date().toISOString().replace("T", " ").slice(0, 19),
         senales: [
           { activo: "BTC", lado: "COMPRA", precio: 98650, rsi: 54.2, macd_hist: 0.142 },
           { activo: "IONQ", lado: "VENTA", precio: 29.97, rsi: 69.47, macd_hist: 0.09776 },
@@ -273,28 +284,121 @@
 
     const charts = {};
 
+    function splitCsvLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          result.push(current);
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current);
+      return result;
+    }
+
     function parseCSV(text) {
       const lines = (text || "").trim().split(/\r?\n/).filter(Boolean);
       if (lines.length < 2) return [];
-      const headers = lines[0].split(",").map(h => h.trim().toLowerCase());
+      const headers = splitCsvLine(lines[0]).map(h => h.trim().toLowerCase());
       return lines.slice(1).map(line => {
-        const cols = line.split(",");
+        const cols = splitCsvLine(line);
         const obj = {};
         headers.forEach((h, i) => { obj[h] = (cols[i] || "").trim(); });
-        const pnlRaw = obj.pnl_mxn ?? obj.pnl ?? obj.ganancia ?? obj.resultado ?? 0;
+
+        const pnlRaw = obj.pnl_neto_mxn ?? obj.pnl_mxn ?? obj.pnl ?? obj.ganancia ?? obj.resultado ?? 0;
         const pnlVal = parseFloat(String(pnlRaw).replace(/[^0-9.-]/g, ""));
-        const fecha = obj.fecha_cierre || obj.fecha || obj.timestamp || "-";
-        const horaRaw = obj.hora || (fecha.split(" ")[1] || "12");
+
+        const fecha = obj.fecha_hora || obj.fecha_cierre || obj.fecha || obj.timestamp || "-";
+        const horaRaw = obj.hora || (fecha.includes(" ") ? fecha.split(" ")[1] : (fecha.includes("T") ? fecha.split("T")[1] : "12"));
         const horaNum = parseInt(horaRaw, 10);
+
+        const motivo = obj.motivo_salida || obj.motivo || obj.razon_salida || obj.salida || "-";
+        const resumen = obj.resumen_cierre || "";
+        const entrada = obj.precio_entrada ? `Ent: ${obj.precio_entrada}` : "";
+        const salida = obj.precio_salida ? `Sal: ${obj.precio_salida}` : "";
+        const preciosTxt = [entrada, salida].filter(Boolean).join(" → ");
+
         return {
           fecha,
           activo: obj.activo || obj.symbol || obj.ticker || "N/A",
           carril: obj.carril || obj.estrategia || "RAPIDO",
           hora: Number.isFinite(horaNum) ? Math.max(0, Math.min(23, horaNum)) : 12,
-          motivo: obj.motivo || obj.razon_salida || obj.salida || "-",
+          motivo,
+          resumen: resumen || preciosTxt,
           pnl: Number.isFinite(pnlVal) ? pnlVal : 0
         };
       });
+    }
+
+    function parsearFechaLocal(str) {
+      if (!str || str === "-") return null;
+      const limpia = String(str).trim().replace(" ", "T");
+      const d = new Date(limpia);
+      if (!Number.isNaN(d.getTime())) return d;
+      return null;
+    }
+
+    function actualizarAlertaPausa(data, okCount, esDemo) {
+      const alerta = document.getElementById("alertaPausa");
+      const texto = document.getElementById("alertaPausaTexto");
+      const detalle = document.getElementById("alertaPausaDetalle");
+      const badgeSalud = document.getElementById("badgeSalud");
+
+      if (esDemo) {
+        alerta.classList.add("hidden");
+        badgeSalud.textContent = "DEMO";
+        badgeSalud.className = "px-2.5 py-0.5 text-xs font-semibold rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30";
+        return;
+      }
+
+      const est = data.estado || {};
+      const handoff = data.handoff || {};
+      const ultimoTrade = Array.isArray(data.trades) && data.trades.length ? data.trades[data.trades.length - 1] : null;
+      const refStr = est.ultima_actualizacion || handoff.fecha_hora || handoff.timestamp || (ultimoTrade ? ultimoTrade.fecha : null);
+      const fechaRef = parsearFechaLocal(refStr);
+
+      let minutosAtras = null;
+      if (fechaRef) {
+        minutosAtras = Math.round((Date.now() - fechaRef.getTime()) / 60000);
+      }
+
+      const estadoMarcado = String(est.estado || "").toUpperCase();
+      const pausadoPorEstado = estadoMarcado.includes("PAUS") || estadoMarcado.includes("DETEN") || estadoMarcado.includes("INACT");
+      const atrasadoPorTiempo = minutosAtras !== null && minutosAtras > UMBRAL_MINUTOS_ATRASO;
+      const sinFuentes = okCount === 0;
+
+      if (sinFuentes || pausadoPorEstado || atrasadoPorTiempo) {
+        alerta.classList.remove("hidden");
+        badgeSalud.textContent = pausadoPorEstado ? "PAUSADO" : "SIN DATOS NUEVOS";
+        badgeSalud.className = "px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30";
+
+        if (sinFuentes) {
+          texto.textContent = "Alerta: no se encontraron archivos en datos_bot para este repositorio/rama.";
+          detalle.textContent = "Mostrando respaldo de demostración.";
+        } else if (pausadoPorEstado) {
+          texto.textContent = `Alerta: el bot figura en estado ${est.estado}.`;
+          detalle.textContent = refStr ? `Último registro: ${refStr}` : "Revisa el reloj o el flujo automático.";
+        } else {
+          texto.textContent = `Alerta: el bot lleva ${minutosAtras} min sin actualizar sus archivos de datos_bot.`;
+          detalle.textContent = refStr ? `Última marca: ${refStr}` : "Verifica el flujo o el reloj.";
+        }
+      } else {
+        alerta.classList.add("hidden");
+        badgeSalud.textContent = "ACTIVO";
+        badgeSalud.className = "px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      }
     }
 
     async function fetchOptional(url, isJson = true) {
@@ -312,6 +416,7 @@
       if (repo === "DEMO_LOCAL") {
         statusTexto.textContent = "Mostrando datos de ejemplo (demo local).";
         badge.textContent = "DEMO / SIMULADO";
+        actualizarAlertaPausa(DEMO_DATA, 4, true);
         renderTodo(DEMO_DATA);
         document.getElementById("ultimaActualizacion").textContent = "Actualizado: " + new Date().toLocaleTimeString();
         return;
@@ -337,11 +442,13 @@
       if (okCount === 0) {
         statusTexto.textContent = `Sin archivos en ${repo} (${rama}) todavía. Mostrando respaldo DEMO.`;
         badge.textContent = "RESPALDO DEMO";
+        actualizarAlertaPausa(DEMO_DATA, 0, false);
         renderTodo(DEMO_DATA);
       } else {
         if (!data.trades.length) data.trades = DEMO_DATA.trades;
         statusTexto.textContent = `Conectado a ${repo} (${rama}): ${okCount}/4 fuentes respondieron.`;
         badge.textContent = (data.estado && data.estado.modo) ? data.estado.modo : "SIMULADO";
+        actualizarAlertaPausa(data, okCount, false);
         renderTodo(data);
       }
 
@@ -540,8 +647,8 @@
         : ((data.reporte && data.reporte.recomendaciones) || []);
       recs.forEach(r => {
         addOp(
-          r.segmento || r.titulo || "Analista",
-          r.detalle || r.mensaje || "Evaluación registrada en reporte_analista.json.",
+          r.segmento || r.area || r.titulo || "Analista",
+          r.detalle || r.motivo || r.mensaje || "Evaluación registrada en reporte_analista.json.",
           r.accion || "REVISAR"
         );
       });
@@ -625,12 +732,15 @@
       tbody.innerHTML = trades.length
         ? trades.slice().reverse().map(t => `
           <tr>
-            <td class="py-2 pr-3 text-slate-300">${t.fecha}</td>
+            <td class="py-2 pr-3 text-slate-300 whitespace-nowrap">${t.fecha}</td>
             <td class="py-2 pr-3 font-semibold">${t.activo}</td>
             <td class="py-2 pr-3 text-slate-400">${t.carril}</td>
-            <td class="py-2 pr-3 text-slate-400">${t.hora}:00</td>
-            <td class="py-2 pr-3 text-slate-400">${t.motivo}</td>
-            <td class="py-2 text-right font-semibold ${Number(t.pnl) >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(t.pnl)}</td>
+            <td class="py-2 pr-3 text-slate-400">${String(t.hora).padStart(2, "0")}:00</td>
+            <td class="py-2 pr-3 text-slate-300">
+              <div>${t.motivo}</div>
+              ${t.resumen ? `<div class="text-[11px] text-slate-500 mt-0.5">${t.resumen}</div>` : ""}
+            </td>
+            <td class="py-2 text-right font-semibold whitespace-nowrap ${Number(t.pnl) >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(t.pnl)}</td>
           </tr>
         `).join("")
         : `<tr><td colspan="6" class="py-4 text-center text-slate-500">Sin trades cerrados todavía.</td></tr>`;
@@ -765,9 +875,9 @@
       document.getElementById("contadorOpciones").textContent = `${opciones.length} opciones`;
       document.getElementById("listaRecomendaciones").innerHTML = opciones.map(op => {
         const etUpper = String(op.etiqueta || "").toUpperCase();
-        const badgeCls = (etUpper.includes("COMPRA") || etUpper.includes("MANTENER"))
+        const badgeCls = (etUpper.includes("COMPRA") || etUpper.includes("MANTENER") || etUpper.includes("REFORZAR"))
           ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-          : (etUpper.includes("VENTA") || etUpper.includes("REVISAR"))
+          : (etUpper.includes("VENTA") || etUpper.includes("REVISAR") || etUpper.includes("AJUSTAR"))
           ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
           : "bg-amber-500/20 text-amber-300 border-amber-500/30";
         return `
@@ -783,7 +893,7 @@
 
       const est = data.estado || {};
       const abiertas = Array.isArray(est.abiertas) ? est.abiertas : (est.posiciones_abiertas || []);
-      const flotante = abiertas.reduce((a, p) => a + Number(p.flotante_mxn || p.flotante || 0), 0);
+      const flotante = abiertas.reduce((a, p) => a + Number(p.pnl_flotante ?? p.flotante_mxn ?? p.flotante ?? 0), 0);
 
       document.getElementById("radarEstado").textContent = est.estado || "SIMULADO";
       document.getElementById("radarAbiertas").textContent = abiertas.length;
@@ -823,12 +933,13 @@
             const act = p.activo || p.symbol || p.ticker || "ACTIVO";
             const lado = (p.lado || p.side || "POSICIÓN").toUpperCase();
             const carril = p.carril || p.estrategia || "--";
-            const flot = Number(p.flotante_mxn || p.flotante || 0);
+            const entrada = p.precio_entrada ?? p.entrada ?? "--";
+            const flot = Number(p.pnl_flotante ?? p.flotante_mxn ?? p.flotante ?? 0);
             return `
               <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-3">
                 <div>
                   <div class="font-semibold text-slate-100">${act} <span class="text-xs font-normal text-slate-400">(${lado} • ${carril})</span></div>
-                  <div class="text-slate-400 text-[11px] mt-0.5">Entrada: ${p.entrada ?? "--"}</div>
+                  <div class="text-slate-400 text-[11px] mt-0.5">Entrada: ${entrada}</div>
                 </div>
                 <div class="font-bold text-sm ${flot >= 0 ? "text-emerald-400" : "text-rose-400"}">${fmtMXN(flot)}</div>
               </div>
