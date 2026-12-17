@@ -14,13 +14,13 @@
       font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
     .glass {
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.82);
       border: 1px solid rgba(148, 163, 184, 0.16);
       backdrop-filter: blur(10px);
     }
     .tab-active {
       background: linear-gradient(135deg, #2563eb, #0ea5e9);
-      color: #fff;
+      color: #ffffff;
       border-color: transparent;
     }
   </style>
@@ -31,4 +31,118 @@
     <header class="glass rounded-2xl p-4 md:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-xl md:text-2
+          <h1 class="text-xl md:text-2xl font-bold tracking-tight">Tablero Bot Radar Quirúrgico</h1>
+          <span id="badgeModo" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            SIMULADO
+          </span>
+        </div>
+        <p class="text-xs md:text-sm text-slate-400 mt-1">
+          Lee <code class="text-sky-300">datos_bot/</code> desde GitHub con respaldo automático de demostración.
+        </p>
+      </div>
+
+      <!-- Controles de fuente -->
+      <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+        <select id="fuenteDatos" class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200">
+          <option value="github">Fuente: Datos reales de GitHub</option>
+          <option value="demo">Fuente: Datos de ejemplo (demo)</option>
+        </select>
+        <input id="repoInput" type="text" value="luastrong-arch/bot-radar-quirurgico"
+          placeholder="usuario/repo-del-bot"
+          class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200 w-full sm:w-64" />
+        <input id="ramaInput" type="text" value="main"
+          placeholder="rama"
+          class="bg-slate-900 border border-slate-700 text-xs md:text-sm rounded-lg px-3 py-2 text-slate-200 w-full sm:w-20" />
+        <button id="btnRecargar"
+          class="bg-sky-600 hover:bg-sky-500 text-white text-xs md:text-sm font-semibold px-4 py-2 rounded-lg transition">
+          Actualizar
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra de estado -->
+    <div id="statusBar" class="text-xs rounded-xl px-4 py-2.5 bg-slate-900/90 border border-slate-800 text-slate-300 flex flex-wrap items-center justify-between gap-2">
+      <span id="statusTexto">Cargando tablero...</span>
+      <span id="ultimaActualizacion" class="text-slate-500"></span>
+    </div>
+
+    <!-- 3 Pestañas -->
+    <nav class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <button data-tab="pnl" class="tab-btn tab-active rounded-xl px-4 py-3 text-sm font-semibold border border-slate-700/70 transition text-left sm:text-center">
+        1. Ganancias y Pérdidas
+      </button>
+      <button data-tab="analisis" class="tab-btn glass rounded-xl px-4 py-3 text-sm font-semibold text-slate-300 hover:text-white transition text-left sm:text-center">
+        2. Análisis
+      </button>
+      <button data-tab="cerebro" class="tab-btn glass rounded-xl px-4 py-3 text-sm font-semibold text-slate-300 hover:text-white transition text-left sm:text-center">
+        3. Bot Cerebro / Radar
+      </button>
+    </nav>
+
+    <!-- PESTAÑA 1: GANANCIAS Y PÉRDIDAS -->
+    <section id="tab-pnl" class="tab-panel space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">PnL Neto Acumulado</div>
+          <div id="kpiPnl" class="text-2xl font-bold mt-1">$0.00</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Trades Cerrados</div>
+          <div id="kpiTrades" class="text-2xl font-bold mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Win Rate (%)</div>
+          <div id="kpiWinRate" class="text-2xl font-bold mt-1">0%</div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Promedio por Trade</div>
+          <div id="kpiPromedio" class="text-2xl font-bold mt-1">$0.00</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Curva de Ganancia / Pérdida Acumulada (2D)</h2>
+          <div class="h-64"><canvas id="chartCurvaPnl"></canvas></div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Mapa Interactivo 3D (Activo × Hora × PnL MXN)</h2>
+          <div id="chart3D" class="h-64 w-full flex items-center justify-center text-xs text-slate-500">Cargando mapa 3D...</div>
+        </div>
+      </div>
+
+      <div class="glass rounded-2xl p-4 overflow-x-auto">
+        <h2 class="text-sm font-semibold text-slate-200 mb-3">Historial de Trades Cerrados (diario_ia_trades.csv)</h2>
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Fecha / Cierre</th>
+              <th class="py-2 pr-3">Activo</th>
+              <th class="py-2 pr-3">Carril</th>
+              <th class="py-2 pr-3">Hora</th>
+              <th class="py-2 pr-3">Motivo</th>
+              <th class="py-2 text-right">PnL (MXN)</th>
+            </tr>
+          </thead>
+          <tbody id="tablaTrades" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: ANÁLISIS -->
+    <section id="tab-analisis" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Resultado por Activo (MXN)</h2>
+          <div class="h-64"><canvas id="chartActivos"></canvas></div>
+        </div>
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Resultado por Carril (RAPIDO vs ESTRUCTURAL)</h2>
+          <div class="h-64"><canvas id="chartCarriles"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass rounded-2xl p-4">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Diagnóstico del Analista (reporte_analista.json)</h2>
+          <div id
