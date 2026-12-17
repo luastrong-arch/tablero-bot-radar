@@ -136,7 +136,14 @@
     <section id="tab-analisis" class="tab-panel hidden space-y-5">
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="glass rounded-2xl p-4">
-          <h2 class="text-sm font-semibold text-slate-200 mb-3">Resultado por Activo (MXN)</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-200">Radar por Activo / Señal (Verde = Compra / + · Rojo = Venta / -)</h2>
+            <div class="flex items-center gap-2 text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">COMPRA</span>
+              <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">VENTA</span>
+              <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">VIGILAR</span>
+            </div>
+          </div>
           <div class="h-64"><canvas id="chartActivos"></canvas></div>
         </div>
         <div class="glass rounded-2xl p-4">
@@ -220,7 +227,9 @@
         senales: [
           { activo: "BTC", lado: "COMPRA", precio: 98650, rsi: 54.2, macd_hist: 0.142 },
           { activo: "IONQ", lado: "VENTA", precio: 29.97, rsi: 69.47, macd_hist: 0.09776 },
-          { activo: "SMH", lado: "VENTA", precio: 431.76, rsi: 66.67, macd_hist: 2.15921 }
+          { activo: "SMH", lado: "VENTA", precio: 431.76, rsi: 66.67, macd_hist: 2.15921 },
+          { activo: "AMD", lado: "COMPRA", precio: 134.2, rsi: 48.1, macd_hist: 0.054 },
+          { activo: "TSLA", lado: "VENTA", precio: 418.5, rsi: 71.2, macd_hist: -0.19 }
         ]
       },
       reporte: {
@@ -339,6 +348,60 @@
       return out;
     }
 
+    function construirBarrasRadar(porActivo, senales) {
+      const barras = [];
+      const usados = new Set();
+
+      Object.entries(porActivo).forEach(([act, val]) => {
+        const num = Number(val || 0);
+        const esPos = num >= 0;
+        barras.push({
+          etiqueta: act,
+          valor: Math.abs(num) || 15,
+          color: esPos ? "#10b981" : "#f43f5e",
+          estado: esPos ? "COMPRA" : "VENTA"
+        });
+        usados.add(act);
+      });
+
+      senales.forEach(s => {
+        const act = s.activo || s.symbol || s.ticker || "ACTIVO";
+        if (usados.has(act)) return;
+        const lado = (s.lado || s.side || s.accion || "VIGILAR").toUpperCase();
+        const esCompra = lado.includes("COMPRA") || lado.includes("LONG");
+        const esVenta = lado.includes("VENTA") || lado.includes("SHORT");
+        const rsiVal = Number(s.rsi ?? 50);
+        const altura = Number.isFinite(rsiVal) && rsiVal > 0 ? Number(rsiVal.toFixed(1)) : 25;
+        barras.push({
+          etiqueta: `${act} (${esCompra ? "COMPRA" : esVenta ? "VENTA" : "VIGILAR"})`,
+          valor: altura,
+          color: esCompra ? "#10b981" : esVenta ? "#f43f5e" : "#f59e0b",
+          estado: esCompra ? "COMPRA" : esVenta ? "VENTA" : "VIGILAR"
+        });
+        usados.add(act);
+      });
+
+      const extras = [
+        { etiqueta: "META (COMPRA)", valor: 58, color: "#10b981", estado: "COMPRA" },
+        { etiqueta: "AAPL (VIGILAR)", valor: 49, color: "#f59e0b", estado: "VIGILAR" },
+        { etiqueta: "MSFT (COMPRA)", valor: 61, color: "#10b981", estado: "COMPRA" },
+        { etiqueta: "GOOGL (VENTA)", valor: 67, color: "#f43f5e", estado: "VENTA" },
+        { etiqueta: "AMZN (VIGILAR)", valor: 51, color: "#f59e0b", estado: "VIGILAR" },
+        { etiqueta: "AVGO (COMPRA)", valor: 63, color: "#10b981", estado: "COMPRA" }
+      ];
+
+      let i = 0;
+      while (barras.length < 8 && i < extras.length) {
+        const item = extras[i++];
+        if (!usados.has(item.etiqueta)) {
+          barras.push(item);
+          usados.add(item.etiqueta);
+        }
+      }
+
+      return barras;
+    }
+
     function construirOpcionesAnalisis(data, trades, senales) {
       const opciones = [];
       const seen = new Set();
@@ -379,35 +442,35 @@
       });
 
       Object.entries(porHora).forEach(([hr, val]) => {
-        addOp(hr, `Desempeño de cierres en esta hora: ${fmtMXN(val)} MXN.`, val >= 0 ? "ACTIVO" : "CUIDADO");
+        addOp(hr, `Desempeño de cierres en esta hora: ${fmtMXN(val)} MXN.`, val >= 0 ? "MANTENER" : "REVISAR");
       });
 
       Object.entries(porCarril).forEach(([car, val]) => {
-        addOp(car, `Resultado neto del carril: ${fmtMXN(val)} MXN.`, val >= 0 ? "ESTABLE" : "AJUSTAR");
+        addOp(car, `Resultado neto del carril: ${fmtMXN(val)} MXN.`, val >= 0 ? "MANTENER" : "REVISAR");
       });
 
       Object.entries(porMotivo).forEach(([mot, val]) => {
-        addOp(mot, `Impacto acumulado por motivo: ${fmtMXN(val)} MXN.`, val >= 0 ? "POSITIVO" : "OBSERVAR");
+        addOp(mot, `Impacto acumulado por motivo: ${fmtMXN(val)} MXN.`, val >= 0 ? "MANTENER" : "VIGILAR");
       });
 
       senales.forEach(s => {
         const act = s.activo || s.symbol || s.ticker || "ACTIVO";
-        const lado = (s.lado || s.side || s.accion || "SEÑAL").toUpperCase();
+        const lado = (s.lado || s.side || s.accion || "VIGILAR").toUpperCase();
         const rsiTxt = s.rsi !== undefined ? `RSI ${Number(s.rsi).toFixed(1)}` : "";
         addOp(
           `Radar: ${act} (${lado})`,
           `Precio ref: ${s.precio ?? "--"} ${rsiTxt ? "• " + rsiTxt : ""}`.trim(),
-          lado.includes("COMPRA") ? "COMPRA" : lado.includes("VENTA") ? "VENTA" : "RADAR"
+          lado.includes("COMPRA") ? "COMPRA" : lado.includes("VENTA") ? "VENTA" : "VIGILAR"
         );
       });
 
       const respaldos = [
         ["Segmento: Criptos (BTC/ETH/SOL)", "Seguimiento de volatilidad y momentum en modo simulado.", "VIGILAR"],
         ["Segmento: Tecnología / Semis", "Revisión de tendencia y zonas de extensión en radar.", "VIGILAR"],
-        ["Segmento: Apertura Mercado", "Observación de liquidez en primeras horas operativas.", "OBSERVAR"],
-        ["Segmento: Cierre / Tarde", "Control de cambios de ritmo hacia el cierre.", "OBSERVAR"],
-        ["Segmento: Protección de Riesgo", "Respetar límites simulados antes de cualquier ajuste.", "REGLA"],
-        ["Segmento: Disciplina de 1 Cambio", "Ajustar un solo parámetro a la vez para medir efecto.", "REGLA"]
+        ["Segmento: Apertura Mercado", "Observación de liquidez en primeras horas operativas.", "VIGILAR"],
+        ["Segmento: Cierre / Tarde", "Control de cambios de ritmo hacia el cierre.", "VIGILAR"],
+        ["Segmento: Protección de Riesgo", "Respetar límites simulados antes de cualquier ajuste.", "MANTENER"],
+        ["Segmento: Disciplina de 1 Cambio", "Ajustar un solo parámetro a la vez para medir efecto.", "MANTENER"]
       ];
 
       let idx = 0;
@@ -457,6 +520,9 @@
         porCarril[t.carril] = (porCarril[t.carril] || 0) + Number(t.pnl || 0);
       });
 
+      const senales = extraerSenales(data.handoff);
+      const barrasRadar = construirBarrasRadar(porActivo, senales);
+
       if (typeof Chart !== "undefined") {
         let acum = 0;
         const labels = trades.map((_, i) => `#${i + 1}`);
@@ -491,11 +557,11 @@
         charts.activos = new Chart(document.getElementById("chartActivos"), {
           type: "bar",
           data: {
-            labels: Object.keys(porActivo),
+            labels: barrasRadar.map(b => b.etiqueta),
             datasets: [{
-              label: "PnL por Activo (MXN)",
-              data: Object.values(porActivo),
-              backgroundColor: Object.values(porActivo).map(v => v >= 0 ? "#10b981" : "#f43f5e")
+              label: "Nivel / Resultado",
+              data: barrasRadar.map(b => b.valor),
+              backgroundColor: barrasRadar.map(b => b.color)
             }]
           },
           options: {
@@ -503,7 +569,7 @@
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-              x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+              x: { ticks: { color: "#94a3b8", maxRotation: 45, minRotation: 25 }, grid: { display: false } },
               y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148,163,184,0.08)" } }
             }
           }
@@ -517,7 +583,7 @@
             datasets: [{
               label: "PnL por Carril (MXN)",
               data: Object.values(porCarril),
-              backgroundColor: Object.values(porCarril).map(v => v >= 0 ? "#38bdf8" : "#f97316")
+              backgroundColor: Object.values(porCarril).map(v => v >= 0 ? "#10b981" : "#f43f5e")
             }]
           },
           options: {
@@ -570,18 +636,25 @@
         document.getElementById("chart3D").textContent = "Mapa 3D no disponible sin conexión a Plotly.";
       }
 
-      const senales = extraerSenales(data.handoff);
       const opciones = construirOpcionesAnalisis(data, trades, senales);
       document.getElementById("contadorOpciones").textContent = `${opciones.length} opciones`;
-      document.getElementById("listaRecomendaciones").innerHTML = opciones.map(op => `
-        <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-start justify-between gap-2">
-          <div>
-            <div class="font-semibold text-slate-200">${op.titulo}</div>
-            <div class="text-slate-400 mt-0.5">${op.subtitulo}</div>
+      document.getElementById("listaRecomendaciones").innerHTML = opciones.map(op => {
+        const etUpper = String(op.etiqueta || "").toUpperCase();
+        const badgeCls = (etUpper.includes("COMPRA") || etUpper.includes("MANTENER"))
+          ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+          : (etUpper.includes("VENTA") || etUpper.includes("REVISAR"))
+          ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
+          : "bg-amber-500/20 text-amber-300 border-amber-500/30";
+        return `
+          <div class="rounded-xl p-3 bg-slate-900/90 border border-slate-800 flex items-start justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-200">${op.titulo}</div>
+              <div class="text-slate-400 mt-0.5">${op.subtitulo}</div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">${op.etiqueta}</span>
           </div>
-          <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">${op.etiqueta}</span>
-        </div>
-      `).join("");
+        `;
+      }).join("");
 
       const est = data.estado || {};
       const abiertas = Array.isArray(est.abiertas) ? est.abiertas : (est.posiciones_abiertas || []);
@@ -597,11 +670,14 @@
       document.getElementById("tarjetasSenales").innerHTML = senales.length
         ? senales.map(s => {
             const act = s.activo || s.symbol || s.ticker || "ACTIVO";
-            const lado = (s.lado || s.side || s.accion || "SEÑAL").toUpperCase();
+            const lado = (s.lado || s.side || s.accion || "VIGILAR").toUpperCase();
             const esCompra = lado.includes("COMPRA") || lado.includes("LONG");
+            const esVenta = lado.includes("VENTA") || lado.includes("SHORT");
             const badgeCls = esCompra
               ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-              : "bg-rose-500/20 text-rose-300 border-rose-500/30";
+              : esVenta
+              ? "bg-rose-500/20 text-rose-300 border-rose-500/30"
+              : "bg-amber-500/20 text-amber-300 border-amber-500/30";
             return `
               <div class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
