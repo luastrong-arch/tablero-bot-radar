@@ -3,11 +3,11 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: "Método no permitido" });
   }
 
-  const token = process.env.GITHUB_TOKEN;
-  const owner = process.env.REPO_OWNER || "luastrong-arch";
-  const repo = process.env.REPO_NAME || "bot-radar-quirurgico";
-  const workflow = process.env.WORKFLOW_FILE || "bot_horario.yml";
-  const ref = process.env.REPO_BRANCH || "main";
+  const token = (process.env.GITHUB_TOKEN || "").trim();
+  const owner = (process.env.REPO_OWNER || "luastrong-arch").trim();
+  const repo = (process.env.REPO_NAME || "bot-radar-quirurgico").trim();
+  const workflow = (process.env.WORKFLOW_FILE || "bot_horario.yml").trim();
+  const ref = (process.env.REPO_BRANCH || "main").trim();
 
   if (!token) {
     return res.status(500).json({ ok: false, error: "Falta GITHUB_TOKEN en Vercel" });
